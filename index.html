@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odari Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #1b1030; --fg: #fff6e8; --accent: #ffcf3f; --muted: #b9a8d6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 30%, #3a1f66, var(--bg) 70%);
+         color: var(--fg); font-family: Kanit, system-ui, sans-serif; display: flex; flex-direction: column;
+         align-items: center; padding: 20px 16px 40px; overflow-x: hidden; }
+  h1 { margin: 0 0 4px; font-size: 2.2rem; font-weight: 800; letter-spacing: .02em; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .stage { position: relative; width: min(92vw, 440px); aspect-ratio: 1; }
+  #wheel { width: 100%; height: 100%; filter: drop-shadow(0 12px 30px rgba(0,0,0,.5)); }
+  .pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0;
+             border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 38px solid var(--accent);
+             filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); z-index: 2; }
+  .pointer.tick { animation: tick .12s ease-out; }
+  @keyframes tick { 50% { transform: translateX(-50%) rotate(-14deg); } }
+  button { margin-top: 22px; font: 800 1.3rem Kanit, sans-serif; color: #2a1650; background: var(--accent);
+           border: 0; border-radius: 999px; padding: 14px 44px; cursor: pointer; box-shadow: 0 6px 0 #b8860b;
+           transition: transform .08s; }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8860b; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { min-height: 2.2em; margin-top: 16px; font-size: 1.4rem; font-weight: 600; text-align: center; }
+  #winners { list-style: none; padding: 0; margin: 8px 0 0; text-align: center; font-size: 1.15rem; }
+  #winners li { animation: pop .4s ease-out; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  .note { color: var(--muted); margin-top: 14px; text-align: center; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+</style>
+</head>
+<body>
+<h1>🎡 วงล้อแห่งโชคชะตา</h1>
+<p class="sub" id="sub"></p>
+<div class="stage"><div class="pointer" id="pointer"></div><canvas id="wheel"></canvas></div>
+<button id="spin">หมุน!</button>
+<div id="status"></div>
+<ul id="winners"></ul>
+<p class="note" id="note" hidden>กลับไปเปิดคำอวยพรในแชทได้เลย 😏</p>
+<canvas id="confetti"></canvas>
+<script>
+// The bot links here as #<JSON {n: names, w: winner indices into n}>. No hash = demo.
+let data;
+try { data = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { data = null; }
+if (!data || !Array.isArray(data.n) || !data.n.length) {
+  const n = ["มะม่วง", "ทุเรียน", "มังคุด", "ลำไย", "เงาะ"];
+  const w = [...n.keys()].sort(() => Math.random() - .5).slice(0, 2);
+  data = { n, w, demo: true };
+}
+const names = data.n.map(String);
+const picks = (data.w || []).filter(i => i >= 0 && i < names.length);
+let left = names.map((name, i) => ({ name, i }));   // still on the wheel
+let done = 0, angle = 0, spinning = false;
+
+const COLORS = ["#ff5d73", "#ffb547", "#4fd1a5", "#4aa8ff", "#a77bff", "#ff7ad9", "#7be04f", "#ff8c42"];
+const cv = document.getElementById("wheel"), ctx = cv.getContext("2d");
+const btn = document.getElementById("spin"), status = document.getElementById("status");
+const pointer = document.getElementById("pointer");
+document.getElementById("sub").textContent =
+  `${names.length} คน · สุ่ม ${picks.length} คนไปรับอาหาร` + (data.demo ? " (ตัวอย่าง)" : "");
+
+function size() {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d;
+  draw();
+}
+function draw() {
+  const W = cv.width, R = W / 2, n = left.length, s = 2 * Math.PI / n;
+  ctx.clearRect(0, 0, W, W);
+  ctx.save(); ctx.translate(R, R); ctx.rotate(angle);
+  left.forEach((p, k) => {
+    const a = -Math.PI / 2 + k * s;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R * .96, a, a + s); ctx.closePath();
+    ctx.fillStyle = COLORS[p.i % COLORS.length]; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = W / 200; ctx.stroke();
+    ctx.save(); ctx.rotate(a + s / 2); // radial text like a real prize wheel (flipping would jump mid-spin)
+    ctx.fillStyle = "#1b1030"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    let fs = Math.min(W / 14, R * s * .55);
+    ctx.font = `600 ${fs}px Kanit, sans-serif`;
+    while (ctx.measureText(p.name).width > R * .62 && fs > 8) ctx.font = `600 ${--fs}px Kanit, sans-serif`;
+    ctx.fillText(p.name, R * .86, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+  // hub
+  ctx.beginPath(); ctx.arc(R, R, R * .12, 0, 2 * Math.PI);
+  ctx.fillStyle = "#fff6e8"; ctx.fill();
+  ctx.lineWidth = W / 80; ctx.strokeStyle = "#ffcf3f"; ctx.stroke();
+}
+
+let audio;
+function click() {
+  pointer.classList.remove("tick"); void pointer.offsetWidth; pointer.classList.add("tick");
+  try {
+    audio ||= new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 900; g.gain.setValueAtTime(.08, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .05);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .05);
+  } catch {}
+}
+
+function spin() {
+  if (spinning || done >= picks.length) return;
+  spinning = true; btn.disabled = true; status.textContent = "กำลังหมุน... 🌀";
+  const n = left.length, s = 2 * Math.PI / n, TAU = 2 * Math.PI;
+  const k = left.findIndex(p => p.i === picks[done]);
+  // Under the pointer is wheel angle (-angle mod 2π); land somewhere inside slice k.
+  const want = -(k + .15 + Math.random() * .7) * s;
+  const from = angle, to = from + 6 * TAU + (((want - from) % TAU) + TAU) % TAU;
+  const dur = 5200 + Math.random() * 1200, t0 = performance.now();
+  let lastSlice = Math.floor(((-from % TAU) + TAU) % TAU / s);
+  (function frame(now) {
+    const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4); // easeOutQuart
+    angle = from + (to - from) * e;
+    draw();
+    const slice = Math.floor(((-angle % TAU) + TAU) % TAU / s);
+    if (slice !== lastSlice) { lastSlice = slice; click(); }
+    if (t < 1) return requestAnimationFrame(frame);
+    land(left[k]);
+  })(t0);
+}
+
+function land(p) {
+  done++; spinning = false;
+  status.textContent = `🎯 ${p.name}!`;
+  const li = document.createElement("li"); li.textContent = `${done}. ${p.name}`;
+  document.getElementById("winners").append(li);
+  confetti();
+  if (done < picks.length) {
+    setTimeout(() => {
+      left = left.filter(q => q !== p); draw();
+      btn.disabled = false; btn.textContent = `หมุนต่อ (คนที่ ${done + 1})`;
+    }, 1400);
+  } else {
+    btn.hidden = true;
+    status.textContent = `🎯 ${p.name}! · ผู้ได้รับเกียรติไปรับอาหาร`;
+    if (!data.demo) document.getElementById("note").hidden = false;
+  }
+}
+
+function confetti() {
+  const c = document.getElementById("confetti"), x = c.getContext("2d");
+  c.width = innerWidth; c.height = innerHeight;
+  const ps = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
+    r: Math.random() * 6 + 3, c: COLORS[Math.random() * COLORS.length | 0], a: Math.random() * 6,
+  }));
+  const t0 = performance.now();
+  (function f(now) {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const p of ps) {
+      p.vy += .35; p.x += p.vx; p.y += p.vy; p.a += .2;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c;
+      x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore();
+    }
+    if (now - t0 < 2800) requestAnimationFrame(f); else x.clearRect(0, 0, c.width, c.height);
+  })(t0);
+}
+
+btn.onclick = spin;
+addEventListener("resize", size);
+document.fonts.load("600 20px Kanit").finally(size);
+if (!picks.length) { btn.hidden = true; status.textContent = "ไม่มีใครถูกสุ่ม"; }
+</script>
+</body>
+</html>
