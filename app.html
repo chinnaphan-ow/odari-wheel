@@ -98,6 +98,13 @@
   .line label { grid-column: 1 / -1; display: grid; gap: 4px; font-size: 13px; color: var(--sub); }
   .line input { height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: var(--bg); color: var(--text); font-size: 17px; }
   .line input::placeholder { color: var(--hint); }
+  .line .switch { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; color: var(--text); gap: 12px; cursor: pointer; }
+  .line .switch input { appearance: none; width: 51px; height: 31px; padding: 0; border-radius: 999px; margin: 0; flex: none; position: relative; cursor: pointer;
+                  background: color-mix(in srgb, var(--hint) 35%, transparent); transition: background-color .2s var(--ease); }
+  .line .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+                         box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform .2s var(--ease); }
+  .line .switch input:checked { background: var(--accent); }
+  .line .switch input:checked::after { transform: translateX(20px); }
   .total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; font-weight: 600; }
   .total span:last-child { font-size: 22px; font-variant-numeric: tabular-nums; }
   .text-btn { border: 0; background: none; color: var(--link); min-height: 44px; padding: 0 4px; font-size: 15px; display: inline-flex; align-items: center; gap: 2px; }
@@ -285,7 +292,8 @@
   $('main-fb').onclick = onMain;
   for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => go('menu');
 
-  const totals = () => { let n = 0, sum = 0; for (const l of cart.values()) { n += l.qty; sum += l.qty * l.price; } return { n, sum }; };
+  const each = (l) => l.price + (l.extra ? l.more : 0);
+  const totals = () => { let n = 0, sum = 0; for (const l of cart.values()) { n += l.qty; sum += l.qty * each(l); } return { n, sum }; };
   function syncCloseGuard() { cart.size ? tg?.enableClosingConfirmation?.() : tg?.disableClosingConfirmation?.(); }
   function syncMain() {
     const { n, sum } = totals();
@@ -333,7 +341,7 @@
         const row = el('div', 'row');
         const pick = el('button', 'pick'); pick.type = 'button';
         pick.append(el('span', 'name', name), el('span', 'meta', `${unit ? `${price}฿/${unit}` : `${price}฿`} · เลข ${no}`));
-        row._item = { no, name, price, unit: unit || '', shop: tab === 'pork' ? 'pork' : 'main' };
+        row._item = { no, name, price, unit: unit || '', shop: tab === 'pork' ? 'pork' : 'main', more: (tab === 'food' && menu.extra?.[no]) || 0 };
         pick.onclick = () => add(row._item);
         row.append(pick, el('div', 'ctl'));
         rows.set(no, row);
@@ -392,7 +400,7 @@
       haptic('error');
       return toast(`ในตะกร้ามีของ${other.shop === 'pork' ? 'ร้านหมูทอด' : 'ร้านหลัก'}อยู่ สั่งได้ทีละร้าน ส่งหรือล้างตะกร้าก่อน`);
     }
-    cart.set(item.no, { ...item, qty: 1, note: '' });
+    cart.set(item.no, { ...item, qty: 1, note: '', extra: false });
     haptic();
     renderRow(item.no, true);
     syncMain();
@@ -418,13 +426,22 @@
     $('lines').replaceChildren(...lines.map((l) => {
       const div = el('div', 'line'); div.dataset.no = l.no;
       const info = el('div');
-      info.append(el('div', 'name', l.name), el('div', 'meta', `${l.qty}${l.unit ? ' ' + l.unit : ''} × ${baht(l.price)} = ${baht(l.qty * l.price)}`));
+      info.append(el('div', 'name', l.name + (l.extra ? ' + พิเศษ' : '')), el('div', 'meta', `${l.qty}${l.unit ? ' ' + l.unit : ''} × ${baht(each(l))} = ${baht(l.qty * each(l))}`));
       const lab = el('label', '', 'หมายเหตุถึงร้าน (ไม่บังคับ)');
       const note = el('input'); note.maxLength = 60; note.value = l.note; note.placeholder = 'เช่น เผ็ดมาก ไม่ใส่ผัก หวานน้อย'; note.enterKeyHint = 'done';
       note.oninput = () => { l.note = note.value; };
       note.onkeydown = (e) => { if (e.key === 'Enter') note.blur(); };
       lab.append(note);
-      div.append(info, stepper(l, l.no === bumpNo), lab);
+      div.append(info, stepper(l, l.no === bumpNo));
+      // พิเศษ (extra meat): +10฿ on most dishes, more on the 89฿ beef and shrimp ones (menu.json "extra").
+      if (l.more) {
+        const sw = el('label', 'switch');
+        const box = el('input'); box.type = 'checkbox'; box.checked = l.extra; box.dataset.k = 'extra';
+        box.onchange = () => { l.extra = box.checked; haptic(); renderCart(); syncMain(); };
+        sw.append(el('span', '', `พิเศษ +${l.more}฿`), box);
+        div.append(sw);
+      }
+      div.append(lab);
       return div;
     }));
     if (focused) $('lines').querySelector(`.line[data-no="${focused[0]}"] [data-k="${focused[1]}"]`)?.focus();
@@ -436,7 +453,7 @@
   function order() {
     const lines = [...cart.values()].map((l) => {
       const note = l.note.replace(/[()\n\r]/g, ' ').trim();
-      return `${l.no} ${l.qty}${note ? ` (${note})` : ''}`;
+      return `${l.no}${l.extra ? ' พิเศษ' : ''} ${l.qty}${note ? ` (${note})` : ''}`;
     });
     if (lines.length) send('/order ' + lines.join('\n'));
   }
