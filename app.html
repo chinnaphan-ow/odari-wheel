@@ -7,207 +7,465 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Odari</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --bg: var(--tg-theme-bg-color, #fff); --fg: var(--tg-theme-text-color, #222); --muted: var(--tg-theme-hint-color, #888);
-          --card: var(--tg-theme-secondary-bg-color, #f2f2f5); --accent: var(--tg-theme-button-color, #3390ec);
-          --on-accent: var(--tg-theme-button-text-color, #fff); --danger: var(--tg-theme-destructive-text-color, #d33); }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 system-ui, sans-serif; padding: 0 12px 120px; }
-  header { position: sticky; top: 0; background: var(--bg); padding: 10px 0 6px; z-index: 2; }
-  .tabs { display: flex; gap: 6px; overflow-x: auto; }
-  .tabs button, .chip { flex: none; border: 0; border-radius: 999px; padding: 8px 14px; background: var(--card); color: var(--fg); font: inherit; }
-  .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-  input, select { font: inherit; color: var(--fg); background: var(--card); border: 0; border-radius: 10px; padding: 9px 12px; }
-  #search { width: 100%; margin-top: 8px; }
-  h2 { font-size: .85rem; color: var(--muted); margin: 16px 4px 6px; font-weight: 600; }
-  .item { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--card); }
-  .pick { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; color: inherit;
-          font: inherit; padding: 10px 4px; min-width: 0; }
-  .item .step button { background: var(--card); }
-  .item .no { color: var(--muted); min-width: 2.2em; font-size: .85rem; }
-  .item .name { flex: 1; }
-  .cart { background: var(--card); border-radius: 14px; padding: 8px 12px; margin-top: 12px; }
-  .line { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--bg); }
-  .line:last-child { border: 0; }
-  .line input { grid-column: 1 / -1; background: var(--bg); padding: 7px 10px; }
-  .step { display: flex; align-items: center; gap: 8px; }
-  .step button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--bg); color: var(--fg); font-size: 1.1rem; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-  .muted { color: var(--muted); font-size: .9rem; }
-  #status { min-height: 1.4em; margin: 8px 4px 0; color: var(--danger); font-size: .9rem; }
-  #send { position: fixed; left: 12px; right: 12px; bottom: 12px; border: 0; border-radius: 12px; padding: 14px; font: 600 1rem system-ui;
-          background: var(--accent); color: var(--on-accent); }
-  .admin { border: 1px dashed var(--muted); border-radius: 14px; padding: 4px 12px 12px; margin-top: 16px; }
+  /* Telegram's theme first, so the page looks like the chat it opened from; the fallbacks are for a browser preview. */
+  :root {
+    --fb-bg: oklch(0.962 0.004 255); --fb-section: oklch(1 0 0); --fb-text: oklch(0.22 0.01 255);
+    --fb-hint: oklch(0.52 0.012 255); --fb-accent: oklch(0.6 0.16 250); --fb-danger: oklch(0.56 0.2 25);
+    --bg: var(--tg-theme-secondary-bg-color, var(--fb-bg));
+    --section: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, var(--fb-section)));
+    --text: var(--tg-theme-text-color, var(--fb-text));
+    --hint: var(--tg-theme-hint-color, var(--fb-hint));
+    --sub: var(--tg-theme-subtitle-text-color, var(--hint));
+    --accent: var(--tg-theme-button-color, var(--fb-accent));
+    --on-accent: var(--tg-theme-button-text-color, #fff);
+    --link: var(--tg-theme-accent-text-color, var(--tg-theme-link-color, var(--accent)));
+    --danger: var(--tg-theme-destructive-text-color, var(--fb-danger));
+    --sep: var(--tg-theme-section-separator-color, color-mix(in srgb, var(--hint) 28%, transparent));
+    --head: var(--tg-theme-header-bg-color, var(--bg));
+    --soft: color-mix(in srgb, var(--accent) 13%, var(--section));
+    --r: 14px; --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --z-sticky: 10; --z-bar: 20; --z-toast: 30;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fb-bg: oklch(0.17 0.01 255); --fb-section: oklch(0.23 0.012 255); --fb-text: oklch(0.95 0.005 255);
+            --fb-hint: oklch(0.7 0.012 255); --fb-accent: oklch(0.68 0.15 250); --fb-danger: oklch(0.7 0.17 25); }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         overscroll-behavior-y: contain; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  button, input, select { font: inherit; color: inherit; touch-action: manipulation; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Menu header: search, shop switch, section chips. */
+  .top { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--head); padding: 10px 16px 8px; box-shadow: 0 1px 0 var(--sep); }
+  .search { display: flex; align-items: center; gap: 8px; background: var(--section); border-radius: 12px; padding: 0 12px; color: var(--hint); }
+  .search input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--text); outline: none; font-size: 17px; }
+  .search input::placeholder { color: var(--hint); }
+  .shops { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin-top: 10px; padding: 2px;
+           background: color-mix(in srgb, var(--hint) 16%, transparent); border-radius: 11px; }
+  .shops button { min-height: 36px; border: 0; border-radius: 9px; background: none; font-size: 15px; font-weight: 500; color: var(--text);
+                  transition: background-color .18s var(--ease); }
+  .shops button[aria-pressed="true"] { background: var(--section); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--section); color: var(--sub); font-size: 15px; }
+
+  /* Grouped lists, as in Telegram's own settings. */
+  .wrap { padding: 4px 16px 0; }
+  h1 { font-size: 22px; line-height: 1.25; font-weight: 700; margin: 16px 4px 4px; text-wrap: balance; }
+  h2 { font-size: 13px; font-weight: 500; color: var(--sub); margin: 20px 16px 6px; scroll-margin-top: var(--head-h, 150px); }
+  .lead { color: var(--sub); margin: 0 4px 8px; font-size: 15px; }
+  .group { background: var(--section); border-radius: var(--r); overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 8px; min-height: 60px; padding-right: 12px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--sep); }
+  .pick { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 1px;
+          border: 0; background: none; text-align: left; padding: 9px 4px 9px 16px; }
+  .pick:active { background: color-mix(in srgb, var(--hint) 10%, transparent); }
+  .name { font-size: 17px; line-height: 1.35; }
+  .meta { font-size: 15px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .row.on .name { font-weight: 600; }
+
+  /* + and the − n + stepper: 44px touch targets. */
+  .add, .step button { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; position: relative; }
+  .add::after, .step button::after { content: ""; position: absolute; inset: -4px; }
+  .add { background: var(--soft); color: var(--link); }
+  .add:active, .step button:active { transform: scale(.92); }
+  .step { display: flex; align-items: center; gap: 2px; background: var(--soft); border-radius: 999px; padding: 2px; }
+  .step button { width: 32px; height: 32px; background: var(--section); color: var(--link); }
+  .step output { min-width: 2.4em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .step output.bump { animation: bump .22s var(--ease); }
+  @keyframes bump { 40% { transform: scale(1.25); } }
+
+  /* Shortcuts: one quiet row above the menu. */
+  .shortcuts { display: flex; gap: 8px; overflow-x: auto; margin: 12px -16px 0; padding: 0 16px; scrollbar-width: none; }
+  .shortcuts::-webkit-scrollbar { display: none; }
+  .shortcuts button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0;
+                      border-radius: 999px; background: var(--section); color: var(--link); font-size: 15px; font-weight: 500; }
+  .shortcuts button.arm, .act.arm { background: color-mix(in srgb, var(--danger) 14%, var(--section)); color: var(--danger); }
+
+  /* Cart. */
+  .line { padding: 12px 12px 12px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: center; position: relative; }
+  .line + .line::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--sep); }
+  .line label { grid-column: 1 / -1; display: grid; gap: 4px; font-size: 13px; color: var(--sub); }
+  .line input { height: 44px; border: 0; border-radius: 10px; padding: 0 12px; background: var(--bg); color: var(--text); font-size: 17px; }
+  .line input::placeholder { color: var(--hint); }
+  .total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; font-weight: 600; }
+  .total span:last-child { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .text-btn { border: 0; background: none; color: var(--link); min-height: 44px; padding: 0 4px; font-size: 15px; display: inline-flex; align-items: center; gap: 2px; }
+  .text-btn.danger { color: var(--danger); }
+  .text-btn.arm { font-weight: 600; }
+  .back { margin: 8px 0 0 -6px; }
+
+  /* Admin. */
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 12px 4px 16px; position: relative; }
+  .group > * + *::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--sep); }
+  .field select, .field input { border: 0; background: var(--bg); border-radius: 9px; min-height: 36px; padding: 0 10px; color: var(--text); font-size: 17px; }
+  .act { display: block; width: 100%; min-height: 52px; border: 0; background: none; text-align: left; padding: 0 16px; color: var(--link);
+         font-weight: 500; position: relative; }
+  .act.danger { color: var(--danger); }
+  .note { font-size: 13px; color: var(--sub); margin: 8px 16px 0; }
+
+  /* Empty / loading. */
+  .empty { text-align: center; color: var(--sub); padding: 40px 24px; }
+  .empty p { margin: 0 0 4px; }
+  .skel { height: 60px; background: linear-gradient(90deg, var(--section) 30%, color-mix(in srgb, var(--hint) 12%, var(--section)) 50%, var(--section) 70%) 0 0 / 300% 100%;
+          animation: shimmer 1.2s linear infinite; }
+  .skel + .skel { border-top: 1px solid var(--sep); }
+  @keyframes shimmer { to { background-position: -100% 0; } }
+
+  .screen { animation: fade .2s var(--ease); }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+
+  /* Outside Telegram (preview) the bottom button is ours. */
+  #main-fb { position: fixed; z-index: var(--z-bar); left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom));
+             min-height: 52px; border: 0; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 17px; }
+  #toast { position: fixed; z-index: var(--z-toast); left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom));
+           background: color-mix(in srgb, var(--text) 90%, transparent); color: var(--section); border-radius: 12px; padding: 12px 14px;
+           font-size: 15px; transform: translateY(12px); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+  #toast.show { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition-duration: 0s !important; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <nav class="tabs" id="tabs"></nav>
-  <input id="search" type="search" placeholder="ค้นหาเมนู หรือเลข" autocomplete="off">
-  <p id="status" role="status" aria-live="polite">กำลังโหลดเมนู…</p>
-</header>
-<main id="list"></main>
 
-<section id="cart" class="cart" hidden aria-label="ตะกร้า">
-  <h2 style="margin-top:4px">ตะกร้า · <span id="cart-shop"></span></h2>
-  <div id="lines"></div>
-</section>
-
-<div class="row">
-  <button class="chip" data-cmd="/orders" type="button">📋 ดูออเดอร์</button>
-  <button class="chip" data-cmd="/qr" type="button">📲 จ่ายเงิน</button>
-  <button class="chip" data-cmd="/again" type="button">🔁 สั่งเหมือนเดิม</button>
-  <button class="chip" data-cmd="/cancel" type="button">↩️ ยกเลิกรายการล่าสุด</button>
+<!-- Menu -->
+<div id="screen-menu">
+  <header class="top" id="top">
+    <label class="search">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span class="vh">ค้นหาเมนู</span>
+      <input id="search" type="search" placeholder="ค้นหาชื่อเมนู หรือเลข" autocomplete="off" enterkeyhint="search">
+    </label>
+    <div class="shops" id="shops" role="group" aria-label="ร้าน"></div>
+    <nav class="chips" id="chips" aria-label="หมวด"></nav>
+  </header>
+  <main class="wrap">
+    <div class="shortcuts">
+      <button type="button" data-cmd="/again"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>สั่งเหมือนรอบก่อน</button>
+      <button type="button" data-cmd="/orders"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg>ออเดอร์และยอดจ่าย</button>
+      <button type="button" data-cmd="/qr"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3M21 21v.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16v.01M16 12h1M21 12v.01M12 21v-1"/></svg>จ่ายเงิน</button>
+      <button type="button" data-cmd="/cancel" data-confirm="แตะอีกครั้งเพื่อยกเลิกรายการล่าสุด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>ยกเลิกรายการล่าสุด</button>
+      <button type="button" id="to-admin" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>จัดการร้าน</button>
+    </div>
+    <div id="menu">
+      <h2>กำลังโหลดเมนู…</h2>
+      <div class="group" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+    </div>
+  </main>
 </div>
 
-<section id="admin" class="admin" hidden aria-label="ผู้ดูแล">
-  <h2>🔒 ผู้ดูแล</h2>
-  <div class="row">
-    <select id="open-day" aria-label="วันที่สั่ง"><option value="">วันที่สั่งเดิม</option><option value="tmr">พรุ่งนี้</option></select>
-    <input id="open-time" type="time" value="22:00" aria-label="ปิดรับเวลา">
-    <button class="chip" id="open" type="button">🟢 เปิดรับ</button>
-  </div>
-  <div class="row">
-    <input id="deadline" type="time" value="21:30" aria-label="เวลาปิดรับ">
-    <button class="chip" id="set-deadline" type="button">⏰ ตั้งเวลาปิด</button>
-    <button class="chip" data-cmd="/close" type="button">🔴 ปิดรับตอนนี้</button>
-  </div>
-  <div class="row">
-    <input id="pork-time" type="time" value="10:00" aria-label="ร้านหมูทอดปิดรับ">
-    <button class="chip" id="pork" type="button">🐷 ร้านหมูทอดมาแล้ว</button>
-    <button class="chip" data-cmd="/pork off" type="button">ปิดร้านหมูทอด</button>
-  </div>
-  <div class="row">
-    <button class="chip" data-cmd="/export" type="button">📦 รายการกล่อง</button>
-    <button class="chip" data-cmd="/export csv" type="button">📄 CSV</button>
-  </div>
-</section>
+<!-- Cart -->
+<main class="wrap screen" id="screen-cart" hidden>
+  <button type="button" class="text-btn back" data-back hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>เมนู</button>
+  <h1>ตะกร้า</h1>
+  <p class="lead" id="cart-shop"></p>
+  <div class="group" id="lines"></div>
+  <div class="group" style="margin-top:12px"><div class="total"><span>รวม</span><span id="cart-total"></span></div></div>
+  <p class="note">ยอดจะเข้ารายการของกลุ่ม · จ่ายทีหลังได้ที่ปุ่ม จ่ายเงิน</p>
+  <button type="button" class="text-btn danger" id="clear" data-confirm="แตะอีกครั้งเพื่อล้างตะกร้า" style="margin:8px 12px">ล้างตะกร้า</button>
+</main>
 
-<button id="send" type="button" hidden></button>
+<!-- Admin -->
+<main class="wrap screen" id="screen-admin" hidden>
+  <button type="button" class="text-btn back" data-back hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>เมนู</button>
+  <h1>จัดการร้าน</h1>
+  <p class="lead">แต่ละปุ่มส่งคำสั่งให้ Odari แล้ว Odari ประกาศในกลุ่มให้เอง</p>
+
+  <h2>รอบสั่ง</h2>
+  <div class="group">
+    <label class="field">วันที่สั่ง
+      <select id="open-day"><option value="">วันที่ตั้งไว้</option><option value="tmr">พรุ่งนี้</option></select></label>
+    <label class="field">ปิดรับเวลา <input id="open-time" type="time" value="22:00"></label>
+    <button type="button" class="act" id="open">เปิดรับออเดอร์</button>
+  </div>
+
+  <h2>ปิดรับ</h2>
+  <div class="group">
+    <label class="field">เวลาปิดใหม่ <input id="deadline" type="time" value="21:30"></label>
+    <button type="button" class="act" id="set-deadline">ตั้งเวลาปิด</button>
+    <button type="button" class="act danger" data-cmd="/close" data-confirm="แตะอีกครั้งเพื่อปิดรับตอนนี้">ปิดรับตอนนี้</button>
+  </div>
+
+  <h2>ร้านหมูทอด</h2>
+  <div class="group">
+    <label class="field">เปิดรับถึง <input id="pork-time" type="time" value="10:00"></label>
+    <button type="button" class="act" id="pork">ร้านมาแล้ว เปิดรับ</button>
+    <button type="button" class="act danger" data-cmd="/pork off" data-confirm="แตะอีกครั้งเพื่อปิดร้านหมูทอด">ปิดร้านหมูทอด</button>
+  </div>
+
+  <h2>รายการให้ร้าน</h2>
+  <div class="group">
+    <button type="button" class="act" data-cmd="/export">รายการกล่องแยกตามคน</button>
+    <button type="button" class="act" data-cmd="/export csv">ไฟล์ CSV</button>
+  </div>
+</main>
+
+<button type="button" id="main-fb" hidden></button>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 'use strict';
 (() => {
   const tg = window.Telegram?.WebApp;
+  const inTelegram = !!tg && !!tg.platform && tg.platform !== 'unknown';
+  const native = inTelegram && !!tg.isVersionAtLeast?.('6.1');
   const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const ICON = { plus: '<path d="M5 12h14M12 5v14"/>', minus: '<path d="M5 12h14"/>' };
+  const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+  const baht = (n) => n.toLocaleString('th-TH') + '฿';
   const MAX = 20;
-  let menu = null, tab = 'food', query = '';
+  const SHOPS = [['food', 'อาหาร'], ['drinks', 'เครื่องดื่ม'], ['pork', 'หมูทอด']];
+
+  let menu = null, tab = 'food', query = '', screen = 'menu';
   const cart = new Map(); // no -> {no, name, price, unit, shop, qty, note}
+  const rows = new Map(); // no -> row element on the current tab
 
   tg?.ready();
   tg?.expand();
-  $('admin').hidden = new URLSearchParams(location.search).get('admin') !== '1';
+  $('to-admin').hidden = new URLSearchParams(location.search).get('admin') !== '1';
+  for (const b of document.querySelectorAll('[data-back]')) b.hidden = native;
 
-  // Everything goes back as one command; Telegram closes the page after sending.
+  const haptic = (kind) => {
+    try { kind === 'error' ? tg?.HapticFeedback?.notificationOccurred('error') : tg?.HapticFeedback?.selectionChanged(); } catch { /* old client */ }
+  };
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  // Everything goes back as one command. Telegram closes the page once it's sent, so still being
+  // open a moment later means it didn't go (opened some other way, or an old client).
   function send(line) {
-    // Telegram closes the page once sendData works; it only works when opened from the 🍱 button
-    // in a DM. Still open a moment later = it didn't go, so say so (with the client, to debug).
-    try { tg.sendData(line); } catch (e) { console.warn(e); }
-    setTimeout(() => say(`ส่งไม่ได้ เปิดหน้านี้จากปุ่ม 🍱 สั่งอาหาร ในแชทส่วนตัวกับ Odari (พิมพ์ /app) · ${tg?.platform || 'browser'} ${tg?.version || ''}`), 1500);
-  }
-  function say(msg) { $('status').textContent = msg; }
-  const baht = (n) => n.toLocaleString('th-TH') + '฿';
-
-  function sections() {
-    if (tab === 'pork') return [['🐷 ร้านหมูทอด', menu.pork.map(([no, name, price, unit]) => [no, name, price, unit])]];
-    return menu[tab];
+    try { tg?.disableClosingConfirmation?.(); tg?.sendData?.(line); } catch (e) { console.warn(e); }
+    setTimeout(() => {
+      haptic('error');
+      toast(`ส่งไม่ได้ เปิดหน้านี้จากปุ่ม 🍱 สั่งอาหาร ในแชทส่วนตัวกับ Odari (พิมพ์ /app) · ${tg?.platform || 'browser'} ${tg?.version || ''}`);
+      syncCloseGuard();
+    }, 1500);
   }
 
-  function render() {
-    const tabs = [['food', '🍱 อาหาร'], ['drinks', '🥤 เครื่องดื่ม'], ['pork', '🐷 หมูทอด']];
-    $('tabs').replaceChildren(...tabs.map(([key, label]) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = label; b.setAttribute('aria-pressed', String(tab === key));
-      b.onclick = () => { tab = key; render(); scrollTo(0, 0); };
+  // Buttons with data-confirm (closing, cancelling, clearing) need a second tap within 3s.
+  function confirmed(btn) {
+    if (!btn.dataset.confirm) return true;
+    if (btn.classList.contains('arm')) { disarm(btn); return true; }
+    btn.dataset.html = btn.innerHTML; btn.classList.add('arm'); btn.textContent = btn.dataset.confirm; haptic();
+    btn._t = setTimeout(() => disarm(btn), 3000);
+    return false;
+  }
+  function disarm(btn) {
+    if (!btn.classList.contains('arm')) return;
+    clearTimeout(btn._t); btn.classList.remove('arm'); btn.innerHTML = btn.dataset.html;
+  }
+  for (const b of document.querySelectorAll('[data-cmd]')) b.onclick = () => confirmed(b) && send(b.dataset.cmd);
+
+  // ---- bottom button: Telegram's own when available ----
+  function onMain() {
+    if (screen === 'menu' && cart.size) go('cart');
+    else if (screen === 'cart' && cart.size) order();
+  }
+  function setMain(text) {
+    if (native) text ? tg.MainButton.setParams({ text, is_visible: true, is_active: true }) : tg.MainButton.hide();
+    else { $('main-fb').hidden = !text; $('main-fb').textContent = text || ''; }
+  }
+  if (native) { tg.MainButton.onClick(onMain); tg.BackButton.onClick(() => go('menu')); }
+  $('main-fb').onclick = onMain;
+  for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => go('menu');
+
+  const totals = () => { let n = 0, sum = 0; for (const l of cart.values()) { n += l.qty; sum += l.qty * l.price; } return { n, sum }; };
+  function syncCloseGuard() { cart.size ? tg?.enableClosingConfirmation?.() : tg?.disableClosingConfirmation?.(); }
+  function syncMain() {
+    const { n, sum } = totals();
+    if (screen === 'menu') setMain(cart.size ? `ดูตะกร้า · ${n} รายการ · ${baht(sum)}` : '');
+    else if (screen === 'cart') setMain(cart.size ? `สั่งเลย · ${baht(sum)}` : '');
+    else setMain('');
+    syncCloseGuard();
+  }
+
+  function go(next) {
+    screen = next;
+    $('screen-menu').hidden = next !== 'menu';
+    $('screen-cart').hidden = next !== 'cart';
+    $('screen-admin').hidden = next !== 'admin';
+    if (native) next === 'menu' ? tg.BackButton.hide() : tg.BackButton.show();
+    if (next === 'cart') renderCart();
+    if (next === 'menu') { rows.forEach((_, no) => renderRow(no)); measureHead(); }
+    scrollTo(0, 0);
+    syncMain();
+  }
+  $('to-admin').onclick = () => go('admin');
+
+  // ---- menu ----
+  const sections = () => (tab === 'pork' ? [['ร้านหมูทอด', menu.pork]] : menu[tab]);
+
+  function renderShops() {
+    $('shops').replaceChildren(...SHOPS.map(([key, label]) => {
+      const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(tab === key));
+      b.onclick = () => { if (tab !== key && menu) { tab = key; haptic(); renderMenu(); scrollTo(0, 0); } };
       return b;
     }));
+  }
+
+  function renderMenu() {
+    renderShops();
+    rows.clear();
     const q = query.trim().toLowerCase();
-    const out = [];
-    for (const [title, items] of sections()) {
+    const out = [], chips = [];
+    sections().forEach(([title, items], i) => {
       const shown = items.filter(([no, name]) => !q || name.toLowerCase().includes(q) || String(no) === q);
-      if (!shown.length) continue;
-      const h = document.createElement('h2'); h.textContent = title; out.push(h);
+      if (!shown.length) return;
+      const h = el('h2', '', title); h.id = `sec-${i}`;
+      const group = el('div', 'group');
       for (const [no, name, price, unit] of shown) {
-        // Tap the dish to add one; once picked, − / + sit on the same row.
-        const row = document.createElement('div'); row.className = 'item';
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'pick';
-        const cells = [['no', no], ['name', name], ['price', unit ? `${price}฿/${unit}` : `${price}฿`]];
-        for (const [cls, text] of cells) { const s = document.createElement('span'); s.className = cls; s.textContent = text; b.append(s); }
-        b.onclick = () => add({ no, name, price, unit: unit || '', shop: tab === 'pork' ? 'pork' : 'main' });
-        row.append(b);
-        const inCart = cart.get(no);
-        if (inCart) row.append(stepper(inCart));
-        out.push(row);
+        const row = el('div', 'row');
+        const pick = el('button', 'pick'); pick.type = 'button';
+        pick.append(el('span', 'name', name), el('span', 'meta', `${unit ? `${price}฿/${unit}` : `${price}฿`} · เลข ${no}`));
+        row._item = { no, name, price, unit: unit || '', shop: tab === 'pork' ? 'pork' : 'main' };
+        pick.onclick = () => add(row._item);
+        row.append(pick, el('div', 'ctl'));
+        rows.set(no, row);
+        renderRow(no);
+        group.append(row);
       }
+      out.push(h, group);
+      const c = el('button', '', title); c.type = 'button';
+      c.onclick = () => h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      chips.push(c);
+    });
+    if (!out.length) {
+      const e = el('div', 'empty');
+      e.append(el('p', '', `ไม่พบ "${query.trim()}"`), el('p', 'meta', 'ลองพิมพ์ให้สั้นลง ใช้เลขเมนู หรือดูร้านอื่นด้านบน'));
+      out.push(e);
     }
-    if (!out.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'ไม่พบเมนูนี้'; out.push(p); }
-    $('list').replaceChildren(...out);
-    renderCart();
+    $('chips').hidden = q !== '' || chips.length < 2;
+    $('chips').replaceChildren(...chips);
+    $('menu').replaceChildren(...out);
+    measureHead();
+    syncMain();
+  }
+
+  // Only the touched row changes, so the list never jumps and focus stays put.
+  function renderRow(no, bump) {
+    const row = rows.get(no); if (!row) return;
+    const line = cart.get(no), ctl = row.querySelector('.ctl');
+    const focused = ctl.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    row.classList.toggle('on', !!line);
+    if (!line) {
+      const b = el('button', 'add'); b.type = 'button'; b.dataset.k = 'plus'; b.innerHTML = icon('plus'); b.setAttribute('aria-label', `เพิ่ม ${row._item.name}`);
+      b.onclick = () => add(row._item);
+      ctl.replaceChildren(b);
+    } else ctl.replaceChildren(stepper(line, bump));
+    if (focused) (ctl.querySelector(`[data-k="${focused}"]`) || ctl.querySelector('button'))?.focus();
+  }
+
+  function stepper(l, bump) {
+    const s = el('div', 'step'); s.setAttribute('role', 'group'); s.setAttribute('aria-label', `จำนวน ${l.name}`);
+    const minus = el('button'); minus.type = 'button'; minus.dataset.k = 'minus'; minus.innerHTML = icon('minus');
+    minus.setAttribute('aria-label', l.qty === 1 ? `เอา ${l.name} ออก` : `ลด ${l.name}`);
+    const out = el('output', bump ? 'bump' : '', String(l.qty));
+    const plus = el('button'); plus.type = 'button'; plus.dataset.k = 'plus'; plus.innerHTML = icon('plus'); plus.setAttribute('aria-label', `เพิ่ม ${l.name}`);
+    plus.disabled = l.qty >= MAX;
+    minus.onclick = () => change(l.no, -1);
+    plus.onclick = () => change(l.no, +1);
+    s.append(minus, out, plus);
+    return s;
   }
 
   // One shop per order: the main shop and ร้านหมูทอด open and close separately.
   function add(item) {
+    if (cart.has(item.no)) return change(item.no, +1);
     const other = [...cart.values()].find((l) => l.shop !== item.shop);
-    if (other) return say(`ส่งตะกร้า${other.shop === 'pork' ? 'ร้านหมูทอด' : 'ร้านหลัก'}ก่อน แล้วค่อยสั่งอีกร้าน`);
-    say('');
-    const line = cart.get(item.no);
-    if (line) line.qty = Math.min(MAX, line.qty + 1);
-    else cart.set(item.no, { ...item, qty: 1, note: '' });
-    render();
+    if (other) {
+      haptic('error');
+      return toast(`ในตะกร้ามีของ${other.shop === 'pork' ? 'ร้านหมูทอด' : 'ร้านหลัก'}อยู่ สั่งได้ทีละร้าน ส่งหรือล้างตะกร้าก่อน`);
+    }
+    cart.set(item.no, { ...item, qty: 1, note: '' });
+    haptic();
+    renderRow(item.no, true);
+    syncMain();
   }
 
-  function stepper(l) {
-    const step = document.createElement('span'); step.className = 'step';
-    const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', `ลด ${l.name}`);
-    const qty = document.createElement('span'); qty.textContent = l.qty + (l.unit ? ' ' + l.unit : '');
-    const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', `เพิ่ม ${l.name}`);
-    minus.onclick = () => { if (--l.qty < 1) cart.delete(l.no); render(); };
-    plus.onclick = () => { l.qty = Math.min(MAX, l.qty + 1); render(); };
-    step.append(minus, qty, plus);
-    return step;
+  function change(no, d) {
+    const l = cart.get(no); if (!l) return;
+    l.qty = Math.min(MAX, l.qty + d);
+    if (l.qty < 1) cart.delete(no);
+    haptic();
+    renderRow(no, true);
+    if (screen === 'cart') renderCart(no);
+    syncMain();
   }
 
-  function renderCart() {
+  // ---- cart ----
+  function renderCart(bumpNo) {
     const lines = [...cart.values()];
-    $('cart').hidden = !lines.length;
-    $('cart-shop').textContent = lines[0]?.shop === 'pork' ? 'ร้านหมูทอด' : 'ร้านหลัก';
+    if (!lines.length) { go('menu'); toast('ตะกร้าว่างแล้ว'); return; }
+    $('cart-shop').textContent = lines[0].shop === 'pork' ? 'ร้านหมูทอด' : 'ร้านหลัก';
+    const focused = $('lines').contains(document.activeElement) && document.activeElement.dataset.k
+      ? [document.activeElement.closest('.line')?.dataset.no, document.activeElement.dataset.k] : null;
     $('lines').replaceChildren(...lines.map((l) => {
-      const div = document.createElement('div'); div.className = 'line';
-      const name = document.createElement('span'); name.textContent = `${l.name} · ${baht(l.price * l.qty)}`;
-      const step = stepper(l);
-      const note = document.createElement('input');
-      note.placeholder = 'หมายเหตุ เช่น เผ็ดมาก หวานน้อย'; note.maxLength = 60; note.value = l.note;
+      const div = el('div', 'line'); div.dataset.no = l.no;
+      const info = el('div');
+      info.append(el('div', 'name', l.name), el('div', 'meta', `${l.qty}${l.unit ? ' ' + l.unit : ''} × ${baht(l.price)} = ${baht(l.qty * l.price)}`));
+      const lab = el('label', '', 'หมายเหตุถึงร้าน (ไม่บังคับ)');
+      const note = el('input'); note.maxLength = 60; note.value = l.note; note.placeholder = 'เช่น เผ็ดมาก ไม่ใส่ผัก หวานน้อย'; note.enterKeyHint = 'done';
       note.oninput = () => { l.note = note.value; };
-      div.append(name, step, note);
+      note.onkeydown = (e) => { if (e.key === 'Enter') note.blur(); };
+      lab.append(note);
+      div.append(info, stepper(l, l.no === bumpNo), lab);
       return div;
     }));
-    const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
-    $('send').hidden = !lines.length;
-    $('send').textContent = `ส่งออเดอร์ · ${baht(total)}`;
+    if (focused) $('lines').querySelector(`.line[data-no="${focused[0]}"] [data-k="${focused[1]}"]`)?.focus();
+    $('cart-total').textContent = baht(totals().sum);
   }
+  $('clear').onclick = () => { if (confirmed($('clear'))) { cart.clear(); go('menu'); toast('ล้างตะกร้าแล้ว'); } };
 
   // "/order 12 2 (หวานน้อย)\n101 1": the bot's own parser reads it, all lines or none.
-  $('send').onclick = () => {
+  function order() {
     const lines = [...cart.values()].map((l) => {
       const note = l.note.replace(/[()\n\r]/g, ' ').trim();
       return `${l.no} ${l.qty}${note ? ` (${note})` : ''}`;
     });
     if (lines.length) send('/order ' + lines.join('\n'));
-  };
-  $('search').oninput = (e) => { query = e.target.value; render(); };
-  for (const b of document.querySelectorAll('[data-cmd]')) b.onclick = () => send(b.dataset.cmd);
+  }
+
+  // ---- admin ----
   $('open').onclick = () => send(['/open', $('open-day').value, $('open-time').value].filter(Boolean).join(' '));
-  $('set-deadline').onclick = () => $('deadline').value && send('/deadline ' + $('deadline').value);
+  $('set-deadline').onclick = () => ($('deadline').value ? send('/deadline ' + $('deadline').value) : toast('เลือกเวลาก่อน'));
   $('pork').onclick = () => send(['/pork', $('pork-time').value].filter(Boolean).join(' '));
 
-  fetch('menu.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((m) => { menu = m; say(''); render(); })
-    .catch(() => say('โหลดเมนูไม่ได้ ลองปิดแล้วเปิดใหม่'));
+  // ---- search, layout ----
+  let searchTimer;
+  $('search').oninput = (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { query = e.target.value; if (menu) renderMenu(); }, 120); };
+  function measureHead() { document.documentElement.style.setProperty('--head-h', $('top').offsetHeight + 8 + 'px'); }
+  addEventListener('resize', measureHead);
+
+  function load() {
+    fetch('menu.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((m) => { menu = m; renderMenu(); })
+      .catch(() => {
+        const e = el('div', 'empty'); e.append(el('p', '', 'โหลดเมนูไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่'));
+        const retry = el('button', 'text-btn', 'ลองอีกครั้ง'); retry.type = 'button'; retry.onclick = load; e.append(retry);
+        $('menu').replaceChildren(e);
+      });
+  }
+  renderShops();
+  measureHead();
+  load();
 })();
 </script>
 </body>
