@@ -103,9 +103,10 @@
 
   // Everything goes back as one command; Telegram closes the page after sending.
   function send(line) {
-    // Keyboard-button launches carry no initData; platform is 'unknown' only outside Telegram.
-    if (!tg?.sendData || !tg.platform || tg.platform === 'unknown') return say('เปิดหน้านี้จากปุ่ม 🍱 ในแชทส่วนตัวกับ Odari (พิมพ์ /app)');
-    tg.sendData(line);
+    // Telegram closes the page once sendData works; it only works when opened from the 🍱 button
+    // in a DM. Still open a moment later = it didn't go, so say so (with the client, to debug).
+    try { tg.sendData(line); } catch (e) { console.warn(e); }
+    setTimeout(() => say(`ส่งไม่ได้ เปิดหน้านี้จากปุ่ม 🍱 สั่งอาหาร ในแชทส่วนตัวกับ Odari (พิมพ์ /app) · ${tg?.platform || 'browser'} ${tg?.version || ''}`), 1500);
   }
   function say(msg) { $('status').textContent = msg; }
   const baht = (n) => n.toLocaleString('th-TH') + '฿';
