@@ -233,7 +233,10 @@
   const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
   const baht = (n) => n.toLocaleString('th-TH') + '฿';
   const MAX = 20;
-  const SHOPS = [['food', 'อาหาร'], ['drinks', 'เครื่องดื่ม'], ['pork', 'หมูทอด']];
+  // ร้านหมูทอด only on days it came: the bot's link carries pork=<closing time, Thai time> while it's open.
+  const porkCloses = Date.parse((new URLSearchParams(location.search).get('pork') || '') + ':00+07:00');
+  const porkOpen = () => porkCloses > Date.now();
+  const shops = () => [['food', 'อาหาร'], ['drinks', 'เครื่องดื่ม'], ...(porkOpen() ? [['pork', 'หมูทอด']] : [])];
 
   let menu = null, tab = 'food', query = '', screen = 'menu';
   const cart = new Map(); // no -> {no, name, price, unit, shop, qty, note}
@@ -320,7 +323,8 @@
   const sections = () => (tab === 'pork' ? [['ร้านหมูทอด', menu.pork]] : menu[tab]);
 
   function renderShops() {
-    $('shops').replaceChildren(...SHOPS.map(([key, label]) => {
+    if (tab === 'pork' && !porkOpen()) tab = 'food';
+    $('shops').replaceChildren(...shops().map(([key, label]) => {
       const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(tab === key));
       b.onclick = () => { if (tab !== key && menu) { tab = key; haptic(); renderMenu(); scrollTo(0, 0); } };
       return b;
