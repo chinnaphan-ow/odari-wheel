@@ -265,6 +265,7 @@
       haptic('error');
       toast(`ส่งไม่ได้ เปิดหน้านี้จากปุ่ม 🍱 สั่งอาหาร ในแชทส่วนตัวกับ Odari (พิมพ์ /app) · ${tg?.platform || 'browser'} ${tg?.version || ''}`);
       syncCloseGuard();
+      if (cart.size) save();
     }, 1500);
   }
 
@@ -297,6 +298,37 @@
 
   const each = (l) => l.price + (l.extra ? l.more : 0);
   const totals = () => { let n = 0, sum = 0; for (const l of cart.values()) { n += l.qty; sum += l.qty * each(l); } return { n, sum }; };
+  // The cart outlives a closed page: saved on the phone (Telegram's cloud storage as a backup, for
+  // clients that wipe the webview), restored on open, dropped once sent or after 12 hours.
+  const KEY = 'odari-cart', TTL = 12 * 3600e3;
+  const cloud = inTelegram && tg.isVersionAtLeast?.('6.9') ? tg.CloudStorage : null;
+  let restored = false; // no saving until the saved cart has been read back, or it'd be overwritten
+  function save() {
+    if (!restored) return;
+    const v = JSON.stringify({ t: Date.now(), lines: [...cart.values()].map((l) => [l.no, l.qty, l.note, l.extra]) });
+    try { cart.size ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch { /* storage off */ }
+    try { cart.size ? cloud?.setItem(KEY, v) : cloud?.removeItem(KEY); } catch { /* old client */ }
+  }
+  function forget() {
+    try { localStorage.removeItem(KEY); } catch { /* storage off */ }
+    try { cloud?.removeItem(KEY); } catch { /* old client */ }
+  }
+  // Rebuilt from the current menu, so a renamed or repriced dish can't come back stale.
+  function restore(raw) {
+    let saved; try { saved = JSON.parse(raw); } catch { return false; }
+    if (!Array.isArray(saved?.lines) || !(Date.now() - saved.t < TTL)) return false;
+    const all = new Map();
+    for (const key of ['food', 'drinks']) for (const [, items] of menu[key]) for (const [no, name, price] of items)
+      all.set(no, { no, name, price, unit: '', shop: 'main', more: (key === 'food' && menu.extra?.[no]) || 0 });
+    if (porkOpen()) for (const [no, name, price, unit] of menu.pork) all.set(no, { no, name, price, unit, shop: 'pork', more: 0 });
+    for (const [no, qty, note, extra] of saved.lines) {
+      const it = all.get(no);
+      if (!it || !Number.isInteger(qty) || qty < 1 || [...cart.values()].some((l) => l.shop !== it.shop)) continue;
+      cart.set(no, { ...it, qty: Math.min(MAX, qty), note: String(note || '').slice(0, 60), extra: !!extra && it.more > 0 });
+    }
+    return cart.size > 0;
+  }
+
   function syncCloseGuard() { cart.size ? tg?.enableClosingConfirmation?.() : tg?.disableClosingConfirmation?.(); }
   function syncMain() {
     const { n, sum } = totals();
@@ -304,6 +336,7 @@
     else if (screen === 'cart') setMain(cart.size ? `สั่งเลย · ${baht(sum)}` : '');
     else setMain('');
     syncCloseGuard();
+    save();
   }
 
   function go(next) {
@@ -433,7 +466,7 @@
       info.append(el('div', 'name', l.name + (l.extra ? ' + พิเศษ' : '')), el('div', 'meta', `${l.qty}${l.unit ? ' ' + l.unit : ''} × ${baht(each(l))} = ${baht(l.qty * each(l))}`));
       const lab = el('label', '', 'หมายเหตุถึงร้าน (ไม่บังคับ)');
       const note = el('input'); note.maxLength = 60; note.value = l.note; note.placeholder = 'เช่น เผ็ดมาก ไม่ใส่ผัก หวานน้อย'; note.enterKeyHint = 'done';
-      note.oninput = () => { l.note = note.value; };
+      note.oninput = () => { l.note = note.value; save(); };
       note.onkeydown = (e) => { if (e.key === 'Enter') note.blur(); };
       lab.append(note);
       div.append(info, stepper(l, l.no === bumpNo));
@@ -459,7 +492,7 @@
       const note = l.note.replace(/[()\n\r]/g, ' ').trim();
       return `${l.no}${l.extra ? ' พิเศษ' : ''} ${l.qty}${note ? ` (${note})` : ''}`;
     });
-    if (lines.length) send('/order ' + lines.join('\n'));
+    if (lines.length) { forget(); send('/order ' + lines.join('\n')); }
   }
 
   // ---- admin ----
@@ -476,7 +509,19 @@
   function load() {
     fetch('menu.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((m) => { menu = m; renderMenu(); })
+      .then((m) => {
+        menu = m;
+        let local = null; try { local = localStorage.getItem(KEY); } catch { /* storage off */ }
+        if (local && restore(local)) { restored = true; toast('ตะกร้าเดิมยังอยู่ ส่งต่อได้เลย'); }
+        else if (cloud) {
+          cloud.getItem(KEY, (err, v) => {
+            restored = true;
+            if (!err && v && restore(v)) toast('ตะกร้าเดิมยังอยู่ ส่งต่อได้เลย');
+            renderMenu();
+          });
+        } else restored = true;
+        renderMenu();
+      })
       .catch(() => {
         const e = el('div', 'empty'); e.append(el('p', '', 'โหลดเมนูไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่'));
         const retry = el('button', 'text-btn', 'ลองอีกครั้ง'); retry.type = 'button'; retry.onclick = load; e.append(retry);
