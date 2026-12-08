@@ -103,7 +103,8 @@
 
   // Everything goes back as one command; Telegram closes the page after sending.
   function send(line) {
-    if (!tg?.sendData || !tg.initData) return say('เปิดหน้านี้จากปุ่ม 🍱 ในแชทส่วนตัวกับ Odari (พิมพ์ /app)');
+    // Keyboard-button launches carry no initData; platform is 'unknown' only outside Telegram.
+    if (!tg?.sendData || !tg.platform || tg.platform === 'unknown') return say('เปิดหน้านี้จากปุ่ม 🍱 ในแชทส่วนตัวกับ Odari (พิมพ์ /app)');
     tg.sendData(line);
   }
   function say(msg) { $('status').textContent = msg; }
