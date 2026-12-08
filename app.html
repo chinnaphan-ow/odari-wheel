@@ -23,11 +23,12 @@
   input, select { font: inherit; color: var(--fg); background: var(--card); border: 0; border-radius: 10px; padding: 9px 12px; }
   #search { width: 100%; margin-top: 8px; }
   h2 { font-size: .85rem; color: var(--muted); margin: 16px 4px 6px; font-weight: 600; }
-  .item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; color: inherit;
-          font: inherit; padding: 10px 4px; border-bottom: 1px solid var(--card); }
+  .item { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--card); }
+  .pick { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; color: inherit;
+          font: inherit; padding: 10px 4px; min-width: 0; }
+  .item .step button { background: var(--card); }
   .item .no { color: var(--muted); min-width: 2.2em; font-size: .85rem; }
   .item .name { flex: 1; }
-  .item .qty { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 0 8px; font-size: .85rem; }
   .cart { background: var(--card); border-radius: 14px; padding: 8px 12px; margin-top: 12px; }
   .line { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--bg); }
   .line:last-child { border: 0; }
@@ -131,14 +132,16 @@
       if (!shown.length) continue;
       const h = document.createElement('h2'); h.textContent = title; out.push(h);
       for (const [no, name, price, unit] of shown) {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'item';
+        // Tap the dish to add one; once picked, − / + sit on the same row.
+        const row = document.createElement('div'); row.className = 'item';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'pick';
         const cells = [['no', no], ['name', name], ['price', unit ? `${price}฿/${unit}` : `${price}฿`]];
         for (const [cls, text] of cells) { const s = document.createElement('span'); s.className = cls; s.textContent = text; b.append(s); }
-        const inCart = cart.get(no);
-        if (inCart) { const s = document.createElement('span'); s.className = 'qty'; s.textContent = '×' + inCart.qty; b.append(s); }
         b.onclick = () => add({ no, name, price, unit: unit || '', shop: tab === 'pork' ? 'pork' : 'main' });
-        out.push(b);
+        row.append(b);
+        const inCart = cart.get(no);
+        if (inCart) row.append(stepper(inCart));
+        out.push(row);
       }
     }
     if (!out.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'ไม่พบเมนูนี้'; out.push(p); }
@@ -157,6 +160,17 @@
     render();
   }
 
+  function stepper(l) {
+    const step = document.createElement('span'); step.className = 'step';
+    const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', `ลด ${l.name}`);
+    const qty = document.createElement('span'); qty.textContent = l.qty + (l.unit ? ' ' + l.unit : '');
+    const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', `เพิ่ม ${l.name}`);
+    minus.onclick = () => { if (--l.qty < 1) cart.delete(l.no); render(); };
+    plus.onclick = () => { l.qty = Math.min(MAX, l.qty + 1); render(); };
+    step.append(minus, qty, plus);
+    return step;
+  }
+
   function renderCart() {
     const lines = [...cart.values()];
     $('cart').hidden = !lines.length;
@@ -164,13 +178,7 @@
     $('lines').replaceChildren(...lines.map((l) => {
       const div = document.createElement('div'); div.className = 'line';
       const name = document.createElement('span'); name.textContent = `${l.name} · ${baht(l.price * l.qty)}`;
-      const step = document.createElement('span'); step.className = 'step';
-      const minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', 'ลด');
-      const qty = document.createElement('span'); qty.textContent = l.qty + (l.unit ? ' ' + l.unit : '');
-      const plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', 'เพิ่ม');
-      minus.onclick = () => { if (--l.qty < 1) cart.delete(l.no); render(); };
-      plus.onclick = () => { l.qty = Math.min(MAX, l.qty + 1); render(); };
-      step.append(minus, qty, plus);
+      const step = stepper(l);
       const note = document.createElement('input');
       note.placeholder = 'หมายเหตุ เช่น เผ็ดมาก หวานน้อย'; note.maxLength = 60; note.value = l.note;
       note.oninput = () => { l.note = note.value; };
