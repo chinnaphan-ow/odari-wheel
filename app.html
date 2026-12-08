@@ -56,11 +56,9 @@
   .shops button { min-height: 36px; border: 0; border-radius: 9px; background: none; font-size: 15px; font-weight: 500; color: var(--text);
                   transition: background-color .18s var(--ease); }
   .shops button[aria-pressed="true"] { background: var(--section); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
-  /* Sections scroll sideways (too many to wrap in a sticky header); the faded edge says there's more. */
-  .chips { display: flex; gap: 6px; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 2px; scrollbar-width: none;
-           mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent); }
-  .chips::-webkit-scrollbar { display: none; }
-  .chips button { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--section); color: var(--sub); font-size: 15px; }
+  /* Section jumps: all visible, wrapped, in the page rather than the pinned header. */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--sep); }
+  .chips button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--section); color: var(--text); font-size: 15px; }
 
   /* Grouped lists, as in Telegram's own settings. */
   .wrap { padding: 4px 16px 0; }
@@ -150,7 +148,6 @@
       <input id="search" type="search" placeholder="ค้นหาชื่อเมนู หรือเลข" autocomplete="off" enterkeyhint="search">
     </label>
     <div class="shops" id="shops" role="group" aria-label="ร้าน"></div>
-    <nav class="chips" id="chips" aria-label="หมวด"></nav>
   </header>
   <main class="wrap">
     <div class="shortcuts">
@@ -160,6 +157,7 @@
       <button type="button" data-cmd="/cancel" data-confirm="แตะอีกครั้งเพื่อยกเลิกรายการล่าสุด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>ยกเลิกรายการล่าสุด</button>
       <button type="button" id="to-admin" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>จัดการร้าน</button>
     </div>
+    <nav class="chips" id="chips" aria-label="หมวด"></nav>
     <div id="menu">
       <h2>กำลังโหลดเมนู…</h2>
       <div class="group" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
@@ -453,10 +451,6 @@
   $('search').oninput = (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { query = e.target.value; if (menu) renderMenu(); }, 120); };
   function measureHead() { document.documentElement.style.setProperty('--head-h', $('top').offsetHeight + 8 + 'px'); }
   addEventListener('resize', measureHead);
-  // A mouse wheel (Telegram Desktop) scrolls the section chips sideways.
-  $('chips').addEventListener('wheel', (e) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && $('chips').scrollWidth > $('chips').clientWidth) { $('chips').scrollLeft += e.deltaY; e.preventDefault(); }
-  }, { passive: false });
 
   function load() {
     fetch('menu.json', { cache: 'no-cache' })
